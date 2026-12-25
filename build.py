@@ -59,6 +59,8 @@ def main():
     with open(os.path.join(ROOT, 'index.html'), 'w', encoding='utf-8') as f:
         f.write(html)
     cg = html.replace('window.FORCE_LANG=null;', "window.FORCE_LANG='en';")
+    import re as _re  # CrazyGames包不带自站GA4
+    cg = _re.sub(r"<!-- Google tag.*?gtag\('config'.*?</script>\n", "", cg, flags=_re.S)
     assert cg != html
     os.makedirs(os.path.join(ROOT, 'crazygames-single'), exist_ok=True)
     with open(os.path.join(ROOT, 'crazygames-single/index.html'), 'w',
