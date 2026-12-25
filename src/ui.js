@@ -72,6 +72,24 @@ profile.lang=lang;
 const T=()=>I18N[lang];
 const nm=o=>lang==='zh'?o.zh:o.en;
 const ds=o=>lang==='zh'?o.dzh:o.den;
+// ---------- art (base64-inlined by build.py; emoji stays as fallback) ----------
+const ART=window.ART||{};
+const img=(k,cls)=>ART[k]?`<img class="${cls||'artIc'}" src="${ART[k]}" alt="">`:'';
+const coinify=str=>String(str).replaceAll('🪙',img('icon-coin'));
+// 12 painted relic icons + coin/key/potion map 1:1; the other 15 relics
+// sit their emoji inside the painted relic-frame so each stays distinct.
+const RELIC_ART={ember:'relic-ember-core',tide:'relic-tide-flask',herbcrown:'relic-herb-wreath',
+ starchart:'relic-star-chart',bonedice:'relic-bone-flute',twin:'relic-cat-charm',
+ precision:'relic-golden-scale',royal:'relic-wax-seal',purse:'icon-coin',satchel:'icon-key',
+ secondwind:'relic-hourglass',alchemist:'icon-potion',bigpot:'relic-cauldron',
+ prism:'relic-lens',oddidol:'relic-jester-mask'};
+function relicIcon(r,sm){
+ const k=RELIC_ART[r.id];
+ if(k&&ART[k])return img(k,'artIc');
+ return `<span class="frameIc${sm?' sm':''}">${img('relic-frame','frameBg')}<span>${r.icon}</span></span>`;
+}
+const potionIcon=p=>ART['icon-potion']?img('icon-potion','')+`<span class="badge">${p.icon}</span>`:p.icon;
+const DECK_ART={apprentice:'keeper',blaze:'suit-fire',verdant:'suit-herb',stardust:'suit-star'};
 // ---------- telemetry (lab-logs Supabase, same pattern as cozy-cat-cafe) ----------
 const TEL_ENDPOINT='https://hrqlyfsvhjvggnwksbbs.supabase.co/rest/v1/site_requests';
 const TEL_KEY='eyJhbGciOiJIUzI1NiIsInR5cCI6IkpXVCJ9.'+
@@ -234,16 +252,16 @@ function renderAll(dealt){
  // relics
  const rel=$('relics');
  rel.innerHTML=run.relics.length?run.relics.map(id=>{const r=PP.relicById(id);
-   return `<div class="relic rar-${r.rar}" data-relic="${id}" title="${nm(r)}">${r.icon}</div>`;}).join('')
+   return `<div class="relic rar-${r.rar}" data-relic="${id}" title="${nm(r)}">${relicIcon(r,true)}</div>`;}).join('')
    :`<span class="beltEmpty">${t.relicEmpty}</span>`;
  rel.querySelectorAll('[data-relic]').forEach(el=>el.onclick=()=>showRelicInfo(el.dataset.relic));
  $('potions').innerHTML=run.potions.map((id,i)=>{const p=PP.potionById(id);
-   return `<div class="potion" data-potion="${i}" title="${nm(p)}">${p.icon}</div>`;}).join('');
+   return `<div class="potion" data-potion="${i}" title="${nm(p)}">${potionIcon(p)}</div>`;}).join('');
  $('potions').querySelectorAll('[data-potion]').forEach(el=>el.onclick=()=>confirmPotion(+el.dataset.potion));
  renderHand(dealt);
  renderPreview();
  $('discardBtn').textContent=t.discard+' ×'+run.discardsLeft;
- $('brewBtn').textContent=t.brew;
+ $('brewBtn').innerHTML=img('icon-potion')+' '+t.brew.replace('🧪 ','');
  $('bestLine').textContent=t.best(Math.max(profile.best.bestHand,run.bestHand),Math.max(profile.best.round,run.round));
  updateButtons();
 }
@@ -261,9 +279,9 @@ function renderHand(dealt){
   return `<div class="card ${selected.has(c.id)?'sel':''} ${dealt?'dealt':''}" data-id="${c.id}"
     style="--cc:${s.color};--cbg1:${bg[0]};--cbg2:${bg[1]};animation-delay:${i*45}ms">
     <div class="rank">${PP.RANK_LABEL(c.rank)}</div>
-    <div class="suit">${s.icon}</div>
+    <div class="suit">${ART['suit-'+c.suit]?img('suit-'+c.suit,''):s.icon}</div>
     <div class="suitName">${nm(s)}</div>
-    ${enh?`<div class="enh">${enh.icon}</div>`:''}</div>`;
+    ${enh?`<div class="enh">${enh.id==='gold'&&ART['icon-coin']?img('icon-coin',''):enh.icon}</div>`:''}</div>`;
  }).join('');
  hand.querySelectorAll('.card').forEach(el=>el.onclick=()=>toggleCard(+el.dataset.id));
 }
@@ -284,7 +302,7 @@ function updateButtons(){
  $('brewBtn').className='actbtn'+(n>0&&!busy?' ready':'');
  $('discardBtn').disabled=busy||n===0||run.discardsLeft<=0;
 }
-function showTut(msg){const b=$('tutBubble');b.textContent=msg;b.style.display='block';}
+function showTut(msg){const b=$('tutBubble');b.innerHTML=img('keeper','')+msg;b.style.display='block';}
 function hideTut(){$('tutBubble').style.display='none';}
 function armIdleHint(){
  clearTimeout(idleTimer);
@@ -373,8 +391,8 @@ function afterHand(){
 function confirmPotion(i){
  if(busy)return;
  const id=run.potions[i],p=PP.potionById(id);
- openModal(`<h2>${p.icon} ${nm(p)}</h2><div class="sub">${ds(p)}</div>
-  <button class="bigbtn green" id="usePotionBtn">${T().use} ${p.icon}</button>
+ openModal(`<h2>${img('icon-potion')||p.icon} ${nm(p)}</h2><div class="sub">${ds(p)}</div>
+  <button class="bigbtn green" id="usePotionBtn">${T().use} ${img('icon-potion')||p.icon}</button>
   <button class="bigbtn purple" data-close>${T().cancel}</button>`);
  $('usePotionBtn').onclick=()=>{
   closeModal();
@@ -386,7 +404,7 @@ function confirmPotion(i){
 }
 function showRelicInfo(id){
  const r=PP.relicById(id);
- openModal(`<h2>${r.icon} ${nm(r)}</h2><div class="sub">${ds(r)}</div>
+ openModal(`<h2>${relicIcon(r,true)} ${nm(r)}</h2><div class="sub">${ds(r)}</div>
   <button class="bigbtn purple" data-close>${T().close}</button>`);
 }
 
@@ -407,17 +425,21 @@ function openShop(reward){
 function shopItemHtml(item,i){
  const obj=item.kind==='relic'?PP.relicById(item.id):item.kind==='potion'?PP.potionById(item.id):PP.upgradeById(item.id);
  const cant=run.gold<item.price||(item.kind==='potion'&&run.potions.length>=3);
+ const ic=item.kind==='relic'?relicIcon(obj)
+  :item.kind==='potion'?potionIcon(obj)
+  :(item.id==='gold'&&ART['icon-coin'])?img('icon-coin','')
+  :`<span class="frameIc">${img('relic-frame','frameBg')}<span>${obj.icon}</span></span>`;
  return `<div class="shopItem ${obj.rar?'rar-'+obj.rar:''} ${cant?'cant':''}" data-shop="${i}">
-  <div class="ic">${obj.icon}</div><div class="nm">${nm(obj)}</div>
-  <div class="ds">${ds(obj)}</div><div class="price">🪙 ${item.price}</div></div>`;
+  <div class="ic">${ic}</div><div class="nm">${nm(obj)}</div>
+  <div class="ds">${ds(obj)}</div><div class="price">${img('icon-coin')||'🪙'} ${item.price}</div></div>`;
 }
 function renderShop(){
  const t=T(),s=shopState;
- openModal(`<h2>${t.shop(run.round)}</h2><div class="sub">${t.shopSub} · 🪙 ${run.gold}</div>
+ openModal(`<h2>${t.shop(run.round)}</h2><div class="sub">${t.shopSub} · ${img('icon-coin')||'🪙'} ${run.gold}</div>
   <div class="shopRow">${s.items.map(shopItemHtml).join('')}</div>
-  ${s.reward>0&&!s.doubleUsed?`<button class="bigbtn green" id="doubleGoldBtn">${t.doubleGold(s.reward)}</button>`:''}
-  <button class="bigbtn purple" id="rerollBtn">${s.freeRerollUsed?t.reroll(s.rerollCost):t.freeReroll}</button>
-  <button class="bigbtn purple" id="skipBtn">${t.skip}</button>`);
+  ${s.reward>0&&!s.doubleUsed?`<button class="bigbtn green" id="doubleGoldBtn">${coinify(t.doubleGold(s.reward))}</button>`:''}
+  <button class="bigbtn purple" id="rerollBtn">${coinify(s.freeRerollUsed?t.reroll(s.rerollCost):t.freeReroll)}</button>
+  <button class="bigbtn purple" id="skipBtn">${coinify(t.skip)}</button>`);
  lockModal();
  document.querySelectorAll('[data-shop]').forEach(el=>el.onclick=()=>buyShopItem(+el.dataset.shop));
  $('skipBtn').onclick=()=>{run.gold+=2;run.shopSkips++;profile.stats.skips++;save();
@@ -461,7 +483,7 @@ function buyShopItem(i){
 function openBust(){
  const short=PP.targetFor(run,run.round)-run.score;
  openModal(`<h2>${T().bust}</h2><div class="sub">${T().bustSub(short)} · ${T().round(run.round)}</div>
-  <div style="text-align:center;font-size:64px">🧪💥</div>
+  ${ART.keeper?`<img class="keeperBig" src="${ART.keeper}" alt="">`:'<div style="text-align:center;font-size:64px">🧪💥</div>'}
   ${!reviveUsed?`<button class="bigbtn green" id="reviveBtn">${T().revive}</button>`:''}
   <button class="bigbtn purple" id="giveUpBtn">${T().giveUp}</button>`);
  lockModal();
@@ -479,10 +501,11 @@ function openBust(){
 // ---------- share (ad-slot fallback: real share/copy grants reward) ----------
 function openShare(onReward,onCancel){
  const t=T();
- const relicIcons=run.relics.map(id=>PP.relicById(id).icon).join('')||'🧪';
+ const relicIcons=run.relics.map(id=>relicIcon(PP.relicById(id),true)).join('')||img('icon-potion')||'🧪';
  openModal(`<h2>${t.shareTitle}</h2>
   <div class="shareCard">
-   <div class="gname">🧪 ${t.title}</div>
+   ${ART.keeper?`<img class="keeper" src="${ART.keeper}" alt="">`:''}
+   <div class="gname">${img('icon-potion')||'🧪'} ${t.title}</div>
    <div class="line">${run.round>=8&&PP.roundCleared(run)?t.winLine:t.shareCardLine(run.round)}</div>
    <div class="big">${fmt(run.bestHand)}</div>
    <div class="relicLine">${relicIcons}</div>
@@ -537,12 +560,12 @@ function endRun(won){
  const t=T();
  const next=nextUnlockText();
  openModal(`<h2>${won?t.win:t.lose}</h2>
-  <div style="text-align:center;font-size:56px">${won?'🏆🧪👑':'💥🧪'}</div>
+  ${ART.keeper?`<img class="keeperBig" src="${ART.keeper}" alt="">`:`<div style="text-align:center;font-size:56px">${won?'🏆🧪👑':'💥🧪'}</div>`}
   <div class="statGrid">
    <div class="statCell"><div class="v">${run.round} / 8</div><div class="k">${t.stRound}</div></div>
    <div class="statCell"><div class="v">${fmt(run.bestHand)}</div><div class="k">${t.stBest}</div></div>
    <div class="statCell"><div class="v">${fmt(run.totalScore)}</div><div class="k">${t.stTotal}</div></div>
-   <div class="statCell"><div class="v">${run.relics.length} ${run.relics.map(id=>PP.relicById(id).icon).join('')}</div><div class="k">${t.stRelics}</div></div>
+   <div class="statCell"><div class="v">${run.relics.length} ${run.relics.map(id=>relicIcon(PP.relicById(id),true)).join('')}</div><div class="k">${t.stRelics}</div></div>
   </div>
   <div class="sub">${next}</div>
   <button class="bigbtn gold" id="againBtn">${t.again}</button>
@@ -619,7 +642,7 @@ function openSettings(fromEnd){
   <div class="setRow">${t.shake}<div class="toggle ${profile.shake?'on':''}" id="shakeTg"></div></div>
   <div class="secTitle">${t.deck} <span style="color:#a68fd6;font-size:12px">(${t.settingsDeckNote})</span></div>
   <div class="deckRow">${PP.DECKS.map(d=>`<div class="deckCard ${profile.deckId===d.id?'sel':''} ${u.includes(d.id)?'':'locked'}" data-deck="${d.id}">
-    <div class="ic">${u.includes(d.id)?d.icon:'🔒'}</div><div class="nm">${nm(d)}</div>
+    <div class="ic">${u.includes(d.id)?(img(DECK_ART[d.id],'')||d.icon):'🔒'}</div><div class="nm">${nm(d)}</div>
     <div class="ds">${u.includes(d.id)?ds(d):(lang==='zh'?d.unlockZh:d.unlockEn)}</div></div>`).join('')}</div>
   <div class="secTitle">${t.diff}</div>
   <div class="segRow">${PP.DIFFS.map(d=>`<div class="seg ${profile.diff===d.id?'sel':''} ${d.id==='hard'&&!hardUnlocked()?'locked':''}" data-diff="${d.id}">
@@ -658,6 +681,8 @@ document.addEventListener('keydown',e=>{
 });
 // ---------- init ----------
 (function init(){
+ document.querySelectorAll('[data-art]').forEach(el=>{if(ART[el.dataset.art])el.src=ART[el.dataset.art];});
+ if(ART.bg)document.body.style.setProperty('--bgArt',`url(${ART.bg})`);
  const now=Date.now();
  const prevDay=profile.lastVisit?new Date(profile.lastVisit).toDateString():null;
  const today=new Date(now).toDateString();
